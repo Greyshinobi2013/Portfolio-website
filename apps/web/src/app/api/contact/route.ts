@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
-const RECIPIENT_GMAIL = 'getachewnatnael55@gmail.com';
+const RECIPIENT_EMAIL =
+  process.env.CONTACT_RECIPIENT_EMAIL || CONTACT_EMAIL;
+const DEFAULT_SENDER_GMAIL = 'getachewnatnael55@gmail.com';
+
+function sanitizeHeader(str: string): string {
+  return str.replace(/[\r\n"]+/g, ' ').trim();
+}
 
 function escapeHtml(str: string): string {
   return str
@@ -12,11 +19,46 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#039;');
 }
 
+interface MailDispatchConfig {
+  method: string;
+  senderEmail: string;
+  transportOptions: Parameters<typeof nodemailer.createTransport>[0];
+}
+
+async function dispatchMail(
+  config: MailDispatchConfig,
+  params: {
+    safeName: string;
+    safeSubject: string;
+    replyTo: string;
+    to: string;
+    text: string;
+    html: string;
+  }
+): Promise<{ messageId: string; deliveryMethod: string }> {
+  const transporter = nodemailer.createTransport(config.transportOptions);
+  const info = await transporter.sendMail({
+    from: `"${params.safeName} (Portfolio Inquiry)" <${config.senderEmail}>`,
+    to: params.to,
+    replyTo: params.replyTo,
+    subject: `[Portfolio Inquiry] ${params.safeSubject} - from ${params.safeName}`,
+    text: params.text,
+    html: params.html,
+  });
+  return {
+    messageId: info.messageId || `${config.method}-${Date.now()}`,
+    deliveryMethod: config.method,
+  };
+}
+
 export async function POST(req: Request) {
   const start = performance.now();
   try {
     const body = await req.json();
-    const { name, email, subject, message } = body;
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const email = typeof body?.email === 'string' ? body.email.trim() : '';
+    const subject = typeof body?.subject === 'string' ? body.subject.trim() : '';
+    const message = typeof body?.message === 'string' ? body.message.trim() : '';
 
     if (!name || !email || !subject || !message) {
       return NextResponse.json(
@@ -58,7 +100,7 @@ ${message}
 ------------------------------------------------
 
 Direct Reply Link: mailto:${email}?subject=Re:%20[Portfolio%20Inquiry]%20${encodeURIComponent(subject)}
-Recipient: ${RECIPIENT_GMAIL}
+Recipient: ${RECIPIENT_EMAIL}
 `;
 
     // Professional HTML email template
@@ -90,7 +132,7 @@ Recipient: ${RECIPIENT_GMAIL}
                       New Portfolio Opportunity Inquiry
                     </h1>
                     <p style="margin: 0; color: #94a3b8; font-size: 13px;">
-                      Candidate Target: <strong style="color: #f1f5f9;">Natnael Getachew</strong> (${escapeHtml(RECIPIENT_GMAIL)})
+                      Candidate Target: <strong style="color: #f1f5f9;">Natnael Getachew</strong> (${escapeHtml(RECIPIENT_EMAIL)})
                     </p>
                   </td>
                 </tr>
@@ -166,7 +208,7 @@ ${escapeHtml(message)}
           <tr>
             <td style="background-color: #030712; padding: 22px 36px; border-top: 1px solid #1e293b; text-align: center;">
               <p style="margin: 0; font-family: monospace; font-size: 11px; color: #64748b;">
-                Delivered directly to <strong style="color: #94a3b8;">${escapeHtml(RECIPIENT_GMAIL)}</strong> via Natnael Getachew Portfolio
+                Delivered directly to <strong style="color: #94a3b8;">${escapeHtml(RECIPIENT_EMAIL)}</strong> via Natnael Getachew Portfolio
               </p>
               <p style="margin: 6px 0 0 0; font-size: 10px; color: #475569;">
                 Natnael Getachew &bull; Software Developer &bull; Addis Ababa, Ethiopia
@@ -182,13 +224,23 @@ ${escapeHtml(message)}
 </html>
 `;
 
-    const mailtoFallback = `mailto:${RECIPIENT_GMAIL}?subject=${encodeURIComponent(
+    const mailtoFallback = `mailto:${RECIPIENT_EMAIL}?subject=${encodeURIComponent(
       `[Portfolio Inquiry] ${subject}`
     )}&body=${encodeURIComponent(
       `Hi Natnael,\n\n${message}\n\n---\nFrom: ${name} (${email})\nSent: ${timestamp}`
     )}`;
 
-    const gmailUser = process.env.GMAIL_USER || RECIPIENT_GMAIL;
+    const safeName = sanitizeHeader(name);
+    const safeSubject = sanitizeHeader(subject);
+    const smtpPass = process.env.SMTP_PASS?.trim() || '';
+    const smtpHost = process.env.SMTP_HOST?.trim() || 'smtp.hostinger.com';
+    const smtpPort = Number(process.env.SMTP_PORT || '465');
+    const smtpSecure = process.env.SMTP_SECURE
+      ? process.env.SMTP_SECURE === 'true'
+      : smtpPort === 465;
+    const smtpUser = process.env.SMTP_USER?.trim() || RECIPIENT_EMAIL;
+
+    const gmailUser = process.env.GMAIL_USER || DEFAULT_SENDER_GMAIL;
     const rawAppPassword = process.env.GMAIL_APP_PASSWORD;
     const gmailAppPassword = rawAppPassword ? rawAppPassword.trim().replace(/\s+/g, '') : '';
     const gmailClientId = process.env.GMAIL_CLIENT_ID;
@@ -200,40 +252,36 @@ ${escapeHtml(message)}
     let deliveryError = '';
     let needsActivation = false;
 
-    // Strategy 1: Gmail SMTP via Google App Password
+    const mailStrategies: MailDispatchConfig[] = [];
+    if (smtpPass) {
+      mailStrategies.push({
+        method: 'custom_smtp',
+        senderEmail: smtpUser,
+        transportOptions: {
+          host: smtpHost,
+          port: smtpPort,
+          secure: smtpSecure,
+          auth: { user: smtpUser, pass: smtpPass },
+        },
+      });
+    }
     if (gmailAppPassword) {
-      try {
-        const transporter = nodemailer.createTransport({
+      mailStrategies.push({
+        method: 'gmail_smtp',
+        senderEmail: gmailUser,
+        transportOptions: {
           host: 'smtp.gmail.com',
           port: 465,
-          secure: true, // SSL
-          auth: {
-            user: gmailUser,
-            pass: gmailAppPassword,
-          },
-        });
-
-        const info = await transporter.sendMail({
-          from: `"${name} (Portfolio Inquiry)" <${gmailUser}>`,
-          to: RECIPIENT_GMAIL,
-          replyTo: email,
-          subject: `[Portfolio Inquiry] ${subject} - from ${name}`,
-          text: textContent,
-          html: htmlContent,
-        });
-
-        messageId = info.messageId || 'smtp-' + Date.now();
-        isLiveDelivered = true;
-        deliveryMethod = 'gmail_smtp';
-      } catch (smtpErr) {
-        console.error('[Gmail SMTP Error]:', smtpErr);
-        deliveryError = `Gmail SMTP dispatch failed: ${(smtpErr as Error).message}`;
-      }
+          secure: true,
+          auth: { user: gmailUser, pass: gmailAppPassword },
+        },
+      });
     }
-    // Strategy 2: Gmail OAuth2 / API
-    else if (gmailClientId && gmailRefreshToken) {
-      try {
-        const transporter = nodemailer.createTransport({
+    if (gmailClientId && gmailRefreshToken) {
+      mailStrategies.push({
+        method: 'gmail_oauth2',
+        senderEmail: gmailUser,
+        transportOptions: {
           service: 'gmail',
           auth: {
             type: 'OAuth2',
@@ -242,34 +290,39 @@ ${escapeHtml(message)}
             clientSecret: process.env.GMAIL_CLIENT_SECRET,
             refreshToken: gmailRefreshToken,
           },
-        });
+        },
+      });
+    }
 
-        const info = await transporter.sendMail({
-          from: `"${name} (Portfolio Inquiry)" <${gmailUser}>`,
-          to: RECIPIENT_GMAIL,
+    for (const strategy of mailStrategies) {
+      try {
+        const result = await dispatchMail(strategy, {
+          safeName,
+          safeSubject,
           replyTo: email,
-          subject: `[Portfolio Inquiry] ${subject} - from ${name}`,
+          to: RECIPIENT_EMAIL,
           text: textContent,
           html: htmlContent,
         });
-
-        messageId = info.messageId || 'oauth-' + Date.now();
+        messageId = result.messageId;
+        deliveryMethod = result.deliveryMethod;
         isLiveDelivered = true;
-        deliveryMethod = 'gmail_oauth2';
-      } catch (oauthErr) {
-        console.error('[Gmail OAuth2 Error]:', oauthErr);
-        deliveryError = `Gmail OAuth2 dispatch failed: ${(oauthErr as Error).message}`;
+        break;
+      } catch (err) {
+        console.error(`[${strategy.method} Error]:`, err);
+        deliveryError = `${strategy.method} dispatch failed: ${(err as Error).message}`;
       }
     }
 
-    // Strategy 3: FormSubmit Forwarder (Fallback if Gmail credentials not configured or failed)
+    // Fallback: FormSubmit Forwarder (bounded to 10s so unavailable proxy never stalls request)
     if (!isLiveDelivered) {
       try {
         const origin = req.headers.get('origin') || 'http://localhost:3000';
         const referer = req.headers.get('referer') || `${origin}/`;
 
-        const fsRes = await fetch(`https://formsubmit.co/ajax/${RECIPIENT_GMAIL}`, {
+        const fsRes = await fetch(`https://formsubmit.co/ajax/${RECIPIENT_EMAIL}`, {
           method: 'POST',
+          signal: AbortSignal.timeout(10_000),
           headers: {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
@@ -281,7 +334,7 @@ ${escapeHtml(message)}
             email,
             subject,
             message,
-            _subject: `[Portfolio Inquiry] ${subject} - from ${name}`,
+            _subject: `[Portfolio Inquiry] ${safeSubject} - from ${safeName}`,
             _replyto: email,
             _template: 'box',
           }),
@@ -296,7 +349,7 @@ ${escapeHtml(message)}
           const fsMsg = typeof fsData.message === 'string' ? fsData.message : '';
           if (fsMsg.toLowerCase().includes('activation')) {
             needsActivation = true;
-            deliveryError = `FormSubmit requires 1-time activation link sent to ${RECIPIENT_GMAIL}. Please check your Gmail to activate, or add GMAIL_APP_PASSWORD to .env.local.`;
+            deliveryError = `FormSubmit requires 1-time activation link sent to ${RECIPIENT_EMAIL}. Please check your inbox to activate, or configure SMTP_PASS / GMAIL_APP_PASSWORD in .env.local.`;
           } else {
             deliveryError = fsMsg || deliveryError || 'Form delivery service unavailable.';
           }
@@ -326,7 +379,7 @@ ${escapeHtml(message)}
     if (isLiveDelivered) {
       return NextResponse.json({
         success: true,
-        deliveredTo: RECIPIENT_GMAIL,
+        deliveredTo: RECIPIENT_EMAIL,
         isLiveDelivered: true,
         deliveryMethod,
         messageId,
@@ -339,11 +392,11 @@ ${escapeHtml(message)}
     return NextResponse.json(
       {
         success: false,
-        deliveredTo: RECIPIENT_GMAIL,
+        deliveredTo: RECIPIENT_EMAIL,
         isLiveDelivered: false,
         error:
           deliveryError ||
-          `Email delivery service is awaiting setup (configure GMAIL_APP_PASSWORD in .env.local). You can send directly via your mail client.`,
+          `Email delivery service is awaiting setup (configure SMTP_PASS or GMAIL_APP_PASSWORD in .env.local). You can send directly via your mail client.`,
         needsActivation,
         mailtoFallback,
         dbLatencyMs: elapsedMs,
@@ -355,9 +408,9 @@ ${escapeHtml(message)}
     return NextResponse.json(
       {
         success: false,
-        error: 'Failed to dispatch email to getachewnatnael55@gmail.com',
+        error: `Failed to dispatch email to ${RECIPIENT_EMAIL}`,
         details: (err as Error).message,
-        mailtoFallback: `mailto:${RECIPIENT_GMAIL}`,
+        mailtoFallback: `mailto:${RECIPIENT_EMAIL}`,
       },
       { status: 500 }
     );

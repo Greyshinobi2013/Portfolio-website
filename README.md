@@ -191,7 +191,7 @@ Or connect the GitHub repository on [vercel.com](https://vercel.com) with **Root
 **Natnael Getachew**  
 *Software Developer & QA Intern*  
 📍 **Location:** Addis Ababa, Ethiopia *(Open to Remote & On-Site Roles)*  
-📧 **Email:** [getachewnatnael55@gmail.com](mailto:getachewnatnael55@gmail.com)  
+📧 **Email:** [contact@natnaelgetachew.dev](mailto:contact@natnaelgetachew.dev)  
 📞 **Phone / WhatsApp:** [+251 983 833 337](tel:+251983833337)  
 🐙 **GitHub:** [github.com/Greyshinobi2013](https://github.com/Greyshinobi2013)  
 💼 **LinkedIn:** [linkedin.com/in/natnaelgetachew](https://linkedin.com/in/natnaelgetachew)  

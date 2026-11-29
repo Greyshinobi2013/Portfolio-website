@@ -1,4 +1,5 @@
 import React from 'react';
+import { CONTACT_MAILTO } from '@/lib/contact';
 
 export default function Footer() {
   return (
@@ -45,7 +46,7 @@ export default function Footer() {
           >
             LinkedIn
           </a>
-          <a href="mailto:getachewnatnael55@gmail.com" className="inline-link">
+          <a href={CONTACT_MAILTO} className="inline-link">
             Email
           </a>
           <a

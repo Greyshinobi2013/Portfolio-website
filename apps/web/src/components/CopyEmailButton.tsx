@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Copy, Check } from 'lucide-react';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
 interface CopyEmailButtonProps {
   compact?: boolean;
@@ -13,7 +14,7 @@ export default function CopyEmailButton({ compact = false, className = '' }: Cop
 
   const handleCopyEmail = () => {
     if (navigator?.clipboard) {
-      navigator.clipboard.writeText('getachewnatnael55@gmail.com');
+      navigator.clipboard.writeText(CONTACT_EMAIL);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -25,7 +26,7 @@ export default function CopyEmailButton({ compact = false, className = '' }: Cop
       onClick={handleCopyEmail}
       className={`btn btn--sm ${copied ? 'border-ok text-ok' : ''} ${className}`}
       title="Copy Email"
-      aria-label="Copy email address getachewnatnael55@gmail.com"
+      aria-label={`Copy email address ${CONTACT_EMAIL}`}
     >
       {copied ? (
         <>

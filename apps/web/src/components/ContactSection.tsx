@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Send, Copy, Phone, Check, ExternalLink } from 'lucide-react';
+import { CONTACT_EMAIL, CONTACT_MAILTO } from '@/lib/contact';
 
 export default function ContactSection() {
   const [name, setName] = useState('');
@@ -23,7 +24,7 @@ export default function ContactSection() {
 
   const handleCopyEmail = () => {
     if (navigator?.clipboard) {
-      navigator.clipboard.writeText('getachewnatnael55@gmail.com');
+      navigator.clipboard.writeText(CONTACT_EMAIL);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -61,7 +62,7 @@ export default function ContactSection() {
     } catch {
       setFeedback({
         success: false,
-        text: 'Network error. Please email directly at getachewnatnael55@gmail.com',
+        text: `Network error. Please email directly at ${CONTACT_EMAIL}`,
       });
       triggerShake();
     } finally {
@@ -87,10 +88,10 @@ export default function ContactSection() {
                 <div className="text-xs text-muted font-medium">Direct Email</div>
                 <div>
                   <a
-                    href="mailto:getachewnatnael55@gmail.com"
+                    href={CONTACT_MAILTO}
                     className="inline-link font-medium text-ink [overflow-wrap:anywhere]"
                   >
-                    getachewnatnael55@gmail.com
+                    {CONTACT_EMAIL}
                   </a>
                 </div>
               </div>

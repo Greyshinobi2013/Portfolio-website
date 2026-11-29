@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Host_Grotesk, Atkinson_Hyperlegible_Mono } from 'next/font/google';
+import { CONTACT_MAILTO } from '@/lib/contact';
 import './globals.css';
 
 const hostGrotesk = Host_Grotesk({
@@ -99,7 +100,7 @@ const personJsonLd = {
   '@type': 'Person',
   name: 'Natnael Getachew',
   jobTitle: 'Software & QA Engineering Intern',
-  email: 'mailto:getachewnatnael55@gmail.com',
+  email: CONTACT_MAILTO,
   telephone: '+251983833337',
   address: {
     '@type': 'PostalAddress',
