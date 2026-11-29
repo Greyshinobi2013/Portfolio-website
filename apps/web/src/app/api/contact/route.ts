@@ -189,18 +189,6 @@ Recipient: ${RECIPIENT_EMAIL}
               <div style="background-color: #f1f5f9; border-left: 4px solid #06b6d4; padding: 20px; border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.7; color: #1e293b; white-space: pre-wrap; word-break: break-word;">
 ${escapeHtml(message)}
               </div>
-
-              <!-- Quick Action Button -->
-              <table role="presentation" width="100%" style="margin-top: 28px;">
-                <tr>
-                  <td align="center">
-                    <a href="mailto:${escapeHtml(email)}?subject=Re:%20[Portfolio%20Inquiry]%20${encodeURIComponent(subject)}&body=Hi%20${encodeURIComponent(name)},%0D%0A%0D%0A"
-                       style="display: inline-block; background-color: #06b6d4; color: #ffffff; text-decoration: none; padding: 13px 28px; border-radius: 8px; font-weight: 700; font-size: 13px; font-family: monospace; letter-spacing: 0.05em; text-transform: uppercase; box-shadow: 0 4px 12px rgba(6, 182, 212, 0.35);">
-                      Reply Directly to ${escapeHtml(name)} &rarr;
-                    </a>
-                  </td>
-                </tr>
-              </table>
             </td>
           </tr>
 
